@@ -1221,16 +1221,39 @@ function simulateNext(){
  makeResult(f,a,b,true);
 }
 function simulateSeason(){
- if(!career || career.seasonComplete || career.relegated || career.sacked) return;
- const button=document.querySelector('[data-sim-season]'); if(button){button.disabled=true;button.textContent='Simulating…';}
- let safety=0;
- while(!career.seasonComplete && !career.relegated && !career.sacked && safety<career.fixtures.length+2){
-   const before=career.matchday;
-   simulateNext();
+ if(!career || career.relegated || career.sacked || (career.seasonComplete && !scheduleEvents().some(e=>!e.played))) return;
+ const button=document.querySelector('[data-sim-season]'); if(button){button.disabled=true;button.textContent='Simulating all competitions…';}
+ let safety=0, stalled=0;
+ // Process the next scheduled user fixture across the league, domestic cup and Champions League.
+ // League rounds also simulate every other league fixture in that round.
+ while(!career.relegated && !career.sacked && safety<100){
+   const pending=scheduleEvents().filter(e=>!e.played).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+   if(!pending.length) break;
+   const next=pending[0];
+   if(!scheduleEventCanAct(next)){
+     stalled++;
+     if(stalled>2) break;
+     // Rebuild the schedule in case a prior competition round has just advanced.
+     continue;
+   }
+   const beforeMatchday=career.matchday;
+   const beforePlayed=next.fixture?.played;
+   scheduleEventSim(next);
    safety++;
-   if(career.matchday===before && !career.seasonComplete) break;
+   const stillPending=scheduleEvents().filter(e=>!e.played);
+   const progressed=career.matchday!==beforeMatchday || beforePlayed===false || !stillPending.some(e=>e.fixture===next.fixture);
+   if(progressed) stalled=0; else stalled++;
+   if(stalled>2) break;
  }
- if(!career.seasonComplete && !career.relegated && !career.sacked){career.inbox.push('Season simulation stopped because the next fixture could not be processed.');save();page='dashboard';render();}
+ if(!career.relegated && !career.sacked){
+   const remaining=scheduleEvents().filter(e=>!e.played);
+   if(remaining.length){
+     career.inbox.push('Season simulation stopped because a remaining competition fixture could not be processed.');
+   }else{
+     career.inbox.push('All available fixtures across the league, domestic cup and Champions League have been simulated.');
+   }
+ }
+ save();page='dashboard';render();
 }
 function getTacticalShape(){
  const t=career.tactics||{};
