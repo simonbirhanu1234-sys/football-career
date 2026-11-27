@@ -1237,11 +1237,11 @@ function simulateSeason(){
      continue;
    }
    const beforeMatchday=career.matchday;
-   const beforePlayed=next.fixture?.played;
+   const fixtureRef=next.fixture;
    scheduleEventSim(next);
    safety++;
    const stillPending=scheduleEvents().filter(e=>!e.played);
-   const progressed=career.matchday!==beforeMatchday || beforePlayed===false || !stillPending.some(e=>e.fixture===next.fixture);
+   const progressed=career.matchday!==beforeMatchday || fixtureRef?.played===true || !stillPending.some(e=>e.fixture===fixtureRef);
    if(progressed) stalled=0; else stalled++;
    if(stalled>2) break;
  }
