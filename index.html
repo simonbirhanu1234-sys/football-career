@@ -807,6 +807,9 @@ function normalizeCareerAges(){
 }
 function nextSeason(){
  if(!career?.seasonComplete||career.relegated||career.sacked)return;
+ // Re-activate the career's league before rebuilding anything. This prevents
+ // a stale league selection from producing an empty or mismatched new schedule.
+ activateLeague(career.league||"Premier League");
  const pos=rows().findIndex(r=>r.i===career.club)+1;
  const prize=Math.max(8,(5-pos)*5);
  career.cash+=prize;
@@ -815,8 +818,12 @@ function nextSeason(){
  if(retiredThisSeason.length) career.inbox.push(`Retirements: ${retiredThisSeason.join(', ')} ${retiredThisSeason.length===1?'has':'have'} retired after reaching an age above 40.`);
  career.trainingUsed=false;
  career.initialBudget=Math.max(1,Number(career.cash)||1);career.transferSpend=0;
- career.season++;
+ career.season=(Number(career.season)||2026)+1;
  career.matchday=1;career.wins=0;career.draws=0;career.losses=0;career.gf=0;career.ga=0;career.points=0;
+ // Clear the previous season's fixtures and results before generating a full
+ // fresh 38-match league campaign and a new domestic cup tournament.
+ career.fixtures=[];
+ career.leagueSchedule=[];
  career.table=CLUBS.map(x=>({name:x.name,p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0}));
  const earnedCL=!!career.champions?.qualified;
  career.seasonComplete=false;
@@ -824,12 +831,21 @@ function nextSeason(){
  if(currentLeague()==="LaLiga"){career.copaDelRey=createCopaDelRey();career.faCup=null;}else{career.faCup=createFACup();career.copaDelRey=null;}
  if(earnedCL){
    const pool=easierUCLDraw();
-   const uclBase=new Date(Date.UTC((career.season||2026),7,1));
+   const uclBase=new Date(Date.UTC(career.season,7,1));
    career.champions.phase=pool.map((op,i)=>({op,home:i%2===0,played:false,date:addDays(uclBase,45+i*16).toISOString().slice(0,10)}));
  }
  makeFixtures();
+ // Refuse to silently start a blank season if the schedule generator ever fails.
+ if(!Array.isArray(career.fixtures)||career.fixtures.length!==38||
+    !Array.isArray(career.leagueSchedule)||career.leagueSchedule.length!==38){
+   throw new Error("New season schedule generation failed: expected 38 league fixtures and rounds.");
+ }
+ const cup=domesticCup();
+ if(!cup||!Array.isArray(cup.matches)||cup.matches.length!==16){
+   throw new Error("New season cup generation failed: expected a 32-team Round of 32 draw.");
+ }
  ensureScheduleDates();
- career.inbox.push(`Season ${career.season} begins. Prize money: $${prize}m. Your squad carries over.`);
+ career.inbox.push(`Season ${career.season} begins with 38 league matches and a new ${domesticCupName()} tournament. Prize money: ${prize}m. Your squad carries over.`);
  save();page="dashboard";render();
 }
 function newCareer(){career=null;match=null;page="home";try{localStorage.removeItem("fc_new_career_v526");localStorage.removeItem("fc_new_career_v526");localStorage.removeItem("fc_new_career_v526")}catch(e){}render()}
